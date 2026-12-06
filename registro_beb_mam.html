@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Registro Bebé & Mamá</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #faf8f5;
+    }
+    .tap-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tap-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col select-none">
+
+  <!-- ==================== NOTIFICACIÓN FLOTANTE (TOAST) ==================== -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl bg-slate-900 text-white text-sm font-semibold max-w-[92vw]">
+    <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toast-msg">Guardado correctamente</span>
+  </div>
+
+  <!-- ==================== MODAL AJUSTES Y GOOGLE DRIVE ==================== -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-stone-200 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">Ajustes y Sincronización</h3>
+          <p class="text-xs text-slate-500">Configurá tu celular una sola vez</p>
+        </div>
+        <button type="button" onclick="closeSettingsModal()" class="p-2 rounded-xl hover:bg-stone-100 text-slate-500 font-bold text-base" aria-label="Cerrar">
+          ✕
+        </button>
+      </div>
+
+      <!-- Nombre de la bebé -->
+      <div class="space-y-1.5">
+        <label for="cfg-baby-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+          Nombre de la bebé
+        </label>
+        <input
+          type="text"
+          id="cfg-baby-name"
+          placeholder="Ej: Mi Bebé, Sofía, Emma..."
+          class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-stone-50 text-sm font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <!-- Quién usa este celular -->
+      <div class="space-y-1.5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+          ¿Quién carga desde este celular?
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="cfg-role-Papa" onclick="selectConfigRole('Papá')" class="py-3 px-3 rounded-2xl border-2 border-sky-500 bg-sky-50 text-sky-800 font-extrabold text-sm tap-btn">
+            👨 Papá
+          </button>
+          <button type="button" id="cfg-role-Mama" onclick="selectConfigRole('Mamá')" class="py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50 text-slate-700 font-semibold text-sm tap-btn">
+            👩 Mamá
+          </button>
+        </div>
+      </div>
+
+      <!-- URL Google Apps Script -->
+      <div class="space-y-1.5">
+        <label for="cfg-script-url" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+          URL de Google Apps Script
+        </label>
+        <input
+          type="url"
+          id="cfg-script-url"
+          placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-stone-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Pegá aquí la dirección web que te dio Google Apps Script para guardar y leer todo directo desde tu planilla de Google Drive.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <button type="button" onclick="saveSettingsAndSync()" class="flex-1 py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm tap-btn">
+          Probar y Sincronizar
+        </button>
+        <button type="button" onclick="closeSettingsModal()" class="py-3.5 px-4 rounded-2xl bg-stone-100 hover:bg-stone-200 text-slate-700 font-bold text-sm tap-btn">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONFIRMAR ELIMINACIÓN LOCAL ==================== -->
+  <div id="modal-delete" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-stone-200 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <h3 class="text-lg font-extrabold text-slate-900">¿Eliminar este registro?</h3>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Se borrará de la lista local de este dispositivo (si ya se envió a Google Drive, seguirá guardado en tu planilla).
+      </p>
+      <div class="flex gap-2.5 pt-1">
+        <button type="button" onclick="closeDeleteModal()" class="flex-1 py-3 rounded-2xl bg-stone-100 font-bold text-sm text-slate-700 tap-btn">
+          Cancelar
+        </button>
+        <button type="button" onclick="confirmDeleteRecord()" class="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm tap-btn">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CABECERA SUPERIOR FIJA ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 shadow-2xs">
+    <div class="max-w-lg mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-400 to-rose-400 flex items-center justify-center text-white text-xl shadow-xs shrink-0">
+          👶
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">
+            Registro Bebé & Mamá
+          </h1>
+          <button type="button" onclick="openSettingsModal()" id="conn-badge" class="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 text-left">
+            <span id="conn-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span id="conn-label" class="truncate">Modo Local - Configurar URL</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Cambio rápido de quién carga -->
+        <button
+          type="button"
+          id="header-role-pill"
+          onclick="toggleQuickRole()"
+          title="Tocá para cambiar quién registra"
+          class="tap-btn px-2.5 py-2 rounded-2xl bg-stone-100 border border-stone-200/80 text-xs font-extrabold text-slate-700"
+        >
+          👨 Papá
+        </button>
+
+        <!-- Botón Ajustes (Engranaje SVG autocontenido) -->
+        <button
+          type="button"
+          onclick="openSettingsModal()"
+          aria-label="Ajustes y Google Drive"
+          class="tap-btn p-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-slate-700 border border-stone-200/80"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-28 space-y-4">
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 1: INICIO (TIEMPO DESDE LOS ÚLTIMOS REGISTROS)        -->
+    <!-- ============================================================ -->
+    <section id="view-inicio" class="space-y-4">
+      <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 rounded-3xl p-5 text-white shadow-lg shadow-indigo-950/15 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Resumen en vivo</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug mt-0.5">
+              Tiempo desde los últimos registros de
+              <button
+                type="button"
+                onclick="openSettingsModal()"
+                class="underline decoration-sky-300/80 decoration-2 underline-offset-4 hover:text-sky-200 transition"
+                title="Tocá para cambiar el nombre"
+              >
+                <span id="inicio-baby-title">Mi Bebé</span>
+              </button>
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onclick="syncFromDrive(true)"
+            class="tap-btn p-2.5 rounded-2xl bg-white/12 hover:bg-white/20 text-white shrink-0"
+            title="Sincronizar con Drive"
+            aria-label="Sincronizar"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Lista de tarjetas en vivo -->
+        <div id="inicio-cards-container" class="space-y-2"></div>
+
+        <p class="text-[11px] text-indigo-200/80 text-center pt-0.5">
+          Tocá cualquier tarjeta para cargar un registro nuevo
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 2: BEBÉ                                              -->
+    <!-- ============================================================ -->
+    <section id="view-bebe" class="hidden space-y-4">
+
+      <!-- Indicador superior de última teta / toma -->
+      <div class="bg-gradient-to-r from-sky-500 to-teal-500 rounded-3xl p-4 text-white shadow-md shadow-sky-500/15 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-sky-100">Última toma registrada</p>
+          <p id="bebe-banner-title" class="text-base sm:text-lg font-extrabold truncate">Sin tomas todavía</p>
+          <p id="bebe-banner-sub" class="text-xs text-sky-100 truncate">Cargá la primera toma abajo</p>
+        </div>
+        <div class="bg-white/20 backdrop-blur-xs rounded-2xl px-3 py-2 text-right shrink-0">
+          <p class="text-[10px] font-bold uppercase text-sky-100">Hoy</p>
+          <p id="bebe-banner-count" class="text-xs font-extrabold">0 tomas · 0 pañ.</p>
+        </div>
+      </div>
+
+      <!-- Selector de categoría Bebé (7 botones grandes táctiles) -->
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" onclick="selectBebeTab('toma')" id="btab-toma" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border-2 border-sky-500 bg-sky-50 text-sky-900 font-extrabold text-[11px]">
+          <span class="text-lg leading-none">🍼</span>
+          <span>Toma</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('panal')" id="btab-panal" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">🧷</span>
+          <span>Pañal</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('bano')" id="btab-bano" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">🦆</span>
+          <span>Baño</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('temp')" id="btab-temp" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">🌡️</span>
+          <span>Temp.</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('sueno')" id="btab-sueno" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">🌙</span>
+          <span>Sueño</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('peso')" id="btab-peso" class="bebe-cat-btn tap-btn flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">⚖️</span>
+          <span>Peso/Talla</span>
+        </button>
+        <button type="button" onclick="selectBebeTab('med')" id="btab-med" class="bebe-cat-btn tap-btn col-span-2 flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-[11px]">
+          <span class="text-lg leading-none">💊</span>
+          <span>Vitamina / Med / Nota</span>
+        </button>
+      </div>
+
+      <!-- FORMULARIO BEBÉ 1: TOMA DE LECHE -->
+      <form id="bform-toma" onsubmit="submitBebeToma(event)" class="bebe-panel bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-sky-900">🍼 Toma de leche</h2>
+          <button type="button" onclick="fillNow('bebe-toma')" class="tap-btn text-xs font-bold text-sky-700 bg-sky-50 px-3 py-1.5 rounded-xl border border-sky-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Origen</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="selectChip('toma-origen', 'Teta Izquierda', this, 'sky')" class="chip-toma-origen tap-btn py-3.5 px-3 rounded-2xl border-2 border-sky-500 bg-sky-50 text-sky-900 font-extrabold text-sm">
+              Teta Izquierda
+            </button>
+            <button type="button" onclick="selectChip('toma-origen', 'Teta Derecha', this, 'sky')" class="chip-toma-origen tap-btn py-3.5 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Teta Derecha
+            </button>
+            <button type="button" onclick="selectChip('toma-origen', 'Ambas', this, 'sky')" class="chip-toma-origen tap-btn py-3.5 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Ambas
+            </button>
+            <button type="button" onclick="selectChip('toma-origen', 'Fórmula', this, 'sky')" class="chip-toma-origen tap-btn py-3.5 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Fórmula
+            </button>
+            <button type="button" onclick="selectChip('toma-origen', 'Leche extraída', this, 'sky')" class="chip-toma-origen tap-btn col-span-2 py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Leche extraída (mamadera)
+            </button>
+          </div>
+          <input type="hidden" id="toma-origen" value="Teta Izquierda" />
+        </div>
+
+        <!-- Cronómetro integrado Start / Pause / Reset -->
+        <div class="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200/80 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Cronómetro</p>
+            <p id="timer-bebe-display" class="text-2xl font-extrabold font-mono text-slate-900">00:00</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="timer-bebe-btn" onclick="toggleFeedTimer()" class="tap-btn px-3.5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold shadow-2xs">
+              ▶ Iniciar
+            </button>
+            <button type="button" onclick="resetFeedTimer()" class="tap-btn px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-slate-700 text-xs font-bold">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="toma-duracion" class="block text-xs font-bold text-slate-600 mb-1">Duración (min)</label>
+            <input type="number" id="toma-duracion" min="0" max="180" inputmode="numeric" placeholder="Ej: 15" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label for="toma-cantidad" class="block text-xs font-bold text-slate-600 mb-1">Cantidad (ml) <span class="font-normal text-slate-400">opc.</span></label>
+            <input type="number" id="toma-cantidad" min="0" max="500" step="5" inputmode="numeric" placeholder="Ej: 90" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-toma-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-toma-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-toma-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-toma-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="toma-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="toma-comentarios" placeholder="Ej: buen agarre, se quedó dormida, regurgitó..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base shadow-md shadow-sky-600/20">
+          ✓ Guardar Toma
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 2: PAÑAL -->
+      <form id="bform-panal" onsubmit="submitBebePanal(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-amber-800">🧷 Cambio de pañal</h2>
+          <button type="button" onclick="fillNow('bebe-panal')" class="tap-btn text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Tipo</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectChip('panal-tipo', 'Pis', this, 'amber')" class="chip-panal-tipo tap-btn py-4 px-2 rounded-2xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-extrabold text-sm">
+              💧 Pis
+            </button>
+            <button type="button" onclick="selectChip('panal-tipo', 'Caca', this, 'amber')" class="chip-panal-tipo tap-btn py-4 px-2 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              💩 Caca
+            </button>
+            <button type="button" onclick="selectChip('panal-tipo', 'Ambos', this, 'amber')" class="chip-panal-tipo tap-btn py-4 px-2 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              💧💩 Ambos
+            </button>
+          </div>
+          <input type="hidden" id="panal-tipo" value="Pis" />
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-600">Aspecto / Color <span class="font-normal text-slate-400">opcional</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectChip('panal-aspecto', 'Normal', this, 'amber')" class="chip-panal-aspecto tap-btn py-2.5 px-2 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-extrabold text-xs">
+              Normal
+            </button>
+            <button type="button" onclick="selectChip('panal-aspecto', 'Mostaza', this, 'amber')" class="chip-panal-aspecto tap-btn py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Mostaza
+            </button>
+            <button type="button" onclick="selectChip('panal-aspecto', 'Líquido', this, 'amber')" class="chip-panal-aspecto tap-btn py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Líquido
+            </button>
+            <button type="button" onclick="selectChip('panal-aspecto', 'Verde', this, 'amber')" class="chip-panal-aspecto tap-btn py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Verde
+            </button>
+            <button type="button" onclick="selectChip('panal-aspecto', 'Meconio', this, 'amber')" class="chip-panal-aspecto tap-btn col-span-2 py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Meconio (oscuro)
+            </button>
+          </div>
+          <input type="hidden" id="panal-aspecto" value="Normal" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-panal-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-panal-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-panal-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-panal-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="panal-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="panal-comentarios" placeholder="Ej: pusimos crema protectora, abundante..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-md shadow-amber-500/20">
+          ✓ Guardar Pañal
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 3: BAÑO -->
+      <form id="bform-bano" onsubmit="submitBebeBano(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-cyan-800">🦆 Baño</h2>
+          <button type="button" onclick="fillNow('bebe-bano')" class="tap-btn text-xs font-bold text-cyan-800 bg-cyan-50 px-3 py-1.5 rounded-xl border border-cyan-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Tipo de baño</label>
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" onclick="selectChip('bano-tipo', 'Baño completo', this, 'cyan')" class="chip-bano-tipo tap-btn py-3.5 px-4 rounded-2xl border-2 border-cyan-500 bg-cyan-50 text-cyan-900 font-extrabold text-sm text-left">
+              🛁 Baño completo
+            </button>
+            <button type="button" onclick="selectChip('bano-tipo', 'Lavado rápido', this, 'cyan')" class="chip-bano-tipo tap-btn py-3.5 px-4 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm text-left">
+              💦 Lavado rápido
+            </button>
+            <button type="button" onclick="selectChip('bano-tipo', 'Baño con masajes/cremas', this, 'cyan')" class="chip-bano-tipo tap-btn py-3.5 px-4 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm text-left">
+              🧴 Baño con masajes / cremas
+            </button>
+          </div>
+          <input type="hidden" id="bano-tipo" value="Baño completo" />
+        </div>
+
+        <div>
+          <label for="bano-agua" class="block text-xs font-bold text-slate-600 mb-1">Temperatura del agua (°C) <span class="font-normal text-slate-400">opcional</span></label>
+          <input type="number" id="bano-agua" step="0.5" min="32" max="42" inputmode="decimal" placeholder="Ej: 37.0" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-bano-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-bano-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-bano-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-bano-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="bano-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="bano-comentarios" placeholder="Ej: se relajó mucho, lavamos cabecita..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-extrabold text-base shadow-md shadow-cyan-600/20">
+          ✓ Guardar Baño
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 4: TEMPERATURA -->
+      <form id="bform-temp" onsubmit="submitBebeTemp(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-rose-700">🌡️ Temperatura Bebé</h2>
+          <button type="button" onclick="fillNow('bebe-temp')" class="tap-btn text-xs font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
+            Ahora
+          </button>
+        </div>
+
+        <div>
+          <label for="bebe-temp-val" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Valor en °C</label>
+          <input
+            type="number"
+            id="bebe-temp-val"
+            step="0.1"
+            min="34.0"
+            max="42.5"
+            inputmode="decimal"
+            required
+            placeholder="36.6"
+            oninput="checkTempAlert('bebe-temp-val', 'bebe-temp-alert', false)"
+            class="w-full px-4 py-4 rounded-2xl border border-stone-300 bg-white text-3xl font-extrabold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+          <div id="bebe-temp-alert" class="hidden mt-2.5 p-3.5 rounded-2xl text-xs font-bold leading-relaxed"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-temp-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-temp-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-temp-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-temp-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="bebe-temp-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="bebe-temp-comentarios" placeholder="Ej: axilar, post vacuna, estaba muy abrigada..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base shadow-md shadow-rose-600/20">
+          ✓ Guardar Temperatura
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 5: SUEÑO -->
+      <form id="bform-sueno" onsubmit="submitBebeSueno(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-indigo-800">🌙 Sueño</h2>
+          <button type="button" onclick="fillNow('bebe-sueno')" class="tap-btn text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="selectChip('sueno-tipo', 'Siesta', this, 'indigo')" class="chip-sueno-tipo tap-btn py-3.5 px-3 rounded-2xl border-2 border-indigo-500 bg-indigo-50 text-indigo-900 font-extrabold text-sm">
+            ☀️ Siesta
+          </button>
+          <button type="button" onclick="selectChip('sueno-tipo', 'Sueño nocturno', this, 'indigo')" class="chip-sueno-tipo tap-btn py-3.5 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+            🌙 Sueño nocturno
+          </button>
+          <input type="hidden" id="sueno-tipo" value="Siesta" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sueno-horas" class="block text-xs font-bold text-slate-600 mb-1">Horas</label>
+            <input type="number" id="sueno-horas" min="0" max="16" inputmode="numeric" placeholder="Ej: 1" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="sueno-minutos" class="block text-xs font-bold text-slate-600 mb-1">Minutos</label>
+            <input type="number" id="sueno-minutos" min="0" max="59" inputmode="numeric" placeholder="Ej: 30" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-sueno-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-sueno-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-sueno-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-sueno-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="sueno-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="sueno-comentarios" placeholder="Ej: durmió en cuna, se despertó tranquila..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-base shadow-md shadow-indigo-600/20">
+          ✓ Guardar Sueño
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 6: PESO / ALTURA -->
+      <form id="bform-peso" onsubmit="submitBebePeso(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-teal-800">⚖️ Peso / Altura</h2>
+          <button type="button" onclick="fillNow('bebe-peso')" class="tap-btn text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-xl border border-teal-200">
+            Hoy
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="peso-kg" class="block text-xs font-bold text-slate-600 mb-1">Peso (kg)</label>
+            <input type="number" id="peso-kg" step="0.005" min="1" max="30" inputmode="decimal" placeholder="Ej: 4.350" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="peso-cm" class="block text-xs font-bold text-slate-600 mb-1">Talla / Altura (cm)</label>
+            <input type="number" id="peso-cm" step="0.1" min="30" max="130" inputmode="decimal" placeholder="Ej: 54.5" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-peso-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-peso-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-peso-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-peso-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="peso-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="peso-comentarios" placeholder="Ej: control pediatra, perímetro cefálico 37 cm..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-base shadow-md shadow-teal-600/20">
+          ✓ Guardar Peso / Altura
+        </button>
+      </form>
+
+      <!-- FORMULARIO BEBÉ 7: VITAMINAS / MEDICACIÓN / NOTA GENERAL -->
+      <form id="bform-med" onsubmit="submitBebeMed(event)" class="bebe-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-emerald-800">💊 Vitaminas / Med / Nota</h2>
+          <button type="button" onclick="fillNow('bebe-med')" class="tap-btn text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Selección rápida</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="pickMedOption('Vitamina D', this)" class="chip-med-opt tap-btn py-3 px-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-xs">
+              ☀️ Vitamina D
+            </button>
+            <button type="button" onclick="pickMedOption('Hierro', this)" class="chip-med-opt tap-btn py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              🩸 Hierro
+            </button>
+            <button type="button" onclick="pickMedOption('Gotas / Antitérmico', this)" class="chip-med-opt tap-btn py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              💧 Gotas / Antitérmico
+            </button>
+            <button type="button" onclick="pickMedOption('Nota / Comentario libre', this)" class="chip-med-opt tap-btn py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              📝 Nota / Comentario
+            </button>
+          </div>
+          <input type="hidden" id="med-categoria-tipo" value="Vitamina D" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="med-detalle" class="block text-xs font-bold text-slate-600 mb-1">Detalle / Nombre</label>
+            <input type="text" id="med-detalle" value="Vitamina D" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-bold" />
+          </div>
+          <div>
+            <label for="med-dosis" class="block text-xs font-bold text-slate-600 mb-1">Dosis <span class="font-normal text-slate-400">opc.</span></label>
+            <input type="text" id="med-dosis" placeholder="Ej: 4 gotas / 2 ml" class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bebe-med-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="bebe-med-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="bebe-med-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="bebe-med-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="med-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <textarea id="med-comentarios" rows="2" placeholder="Escribí acá cualquier dosis, observación o comentario adicional..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-md shadow-emerald-600/20">
+          ✓ Guardar Registro
+        </button>
+      </form>
+
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 3: MAMÁ                                              -->
+    <!-- ============================================================ -->
+    <section id="view-mama" class="hidden space-y-4">
+
+      <!-- Banner Resumen Mamá -->
+      <div class="bg-gradient-to-r from-rose-400 to-pink-500 rounded-3xl p-4 text-white shadow-md shadow-pink-500/15 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-pink-100">Extracciones de hoy</p>
+          <p id="mama-banner-ml" class="text-xl font-extrabold">0 ml extraídos</p>
+          <p id="mama-banner-sub" class="text-xs text-pink-100 truncate">Sin extracciones registradas hoy</p>
+        </div>
+        <div class="bg-white/20 backdrop-blur-xs rounded-2xl px-3 py-2 text-right shrink-0">
+          <p class="text-[10px] font-bold uppercase text-pink-100">Últ. Temp.</p>
+          <p id="mama-banner-temp" class="text-sm font-extrabold">— °C</p>
+        </div>
+      </div>
+
+      <!-- Selector Acción Mamá -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="selectMamaTab('ext')" id="mtab-ext" class="mama-cat-btn tap-btn flex items-center justify-center gap-2 py-3.5 px-3 rounded-2xl border-2 border-pink-500 bg-pink-50 text-pink-900 font-extrabold text-xs">
+          <span class="text-lg leading-none">🤱</span>
+          <span>Extracción de leche</span>
+        </button>
+        <button type="button" onclick="selectMamaTab('temp')" id="mtab-temp" class="mama-cat-btn tap-btn flex items-center justify-center gap-2 py-3.5 px-3 rounded-2xl border border-stone-200 bg-white text-slate-700 font-semibold text-xs">
+          <span class="text-lg leading-none">🌡️</span>
+          <span>Temp. y Bienestar</span>
+        </button>
+      </div>
+
+      <!-- FORMULARIO MAMÁ 1: EXTRACCIÓN DE LECHE -->
+      <form id="mform-ext" onsubmit="submitMamaExt(event)" class="mama-panel bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-pink-900">🤱 Extracción de leche</h2>
+          <button type="button" onclick="fillNow('mama-ext')" class="tap-btn text-xs font-bold text-pink-700 bg-pink-50 px-3 py-1.5 rounded-xl border border-pink-200">
+            Ahora
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Lado</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectChip('ext-lado', 'Izquierda', this, 'pink')" class="chip-ext-lado tap-btn py-3.5 px-2 rounded-2xl border-2 border-pink-500 bg-pink-50 text-pink-900 font-extrabold text-sm">
+              Izquierda
+            </button>
+            <button type="button" onclick="selectChip('ext-lado', 'Derecha', this, 'pink')" class="chip-ext-lado tap-btn py-3.5 px-2 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Derecha
+            </button>
+            <button type="button" onclick="selectChip('ext-lado', 'Ambas', this, 'pink')" class="chip-ext-lado tap-btn py-3.5 px-2 rounded-2xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-sm">
+              Ambas
+            </button>
+          </div>
+          <input type="hidden" id="ext-lado" value="Izquierda" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="ext-cantidad" class="block text-xs font-bold text-slate-600 mb-1">Cantidad (ml)</label>
+            <input type="number" id="ext-cantidad" min="1" max="500" step="5" inputmode="numeric" required placeholder="Ej: 80" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500" />
+          </div>
+          <div>
+            <label for="ext-duracion" class="block text-xs font-bold text-slate-600 mb-1">Duración (min)</label>
+            <input type="number" id="ext-duracion" min="0" max="120" inputmode="numeric" placeholder="Ej: 15" class="w-full px-4 py-3 rounded-2xl border border-stone-300 bg-white text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500" />
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-600">Color / aspecto</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="selectChip('ext-color', 'Blanco cremoso', this, 'pink')" class="chip-ext-color tap-btn py-2.5 px-3 rounded-xl border-2 border-pink-500 bg-pink-50 text-pink-900 font-extrabold text-xs flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-amber-50 border border-stone-300 shrink-0"></span> Blanco cremoso
+            </button>
+            <button type="button" onclick="selectChip('ext-color', 'Calostro amarillo', this, 'pink')" class="chip-ext-color tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-amber-300 shrink-0"></span> Calostro amarillo
+            </button>
+            <button type="button" onclick="selectChip('ext-color', 'Azulado / aguado', this, 'pink')" class="chip-ext-color tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-sky-100 border border-sky-200 shrink-0"></span> Azulado / aguado
+            </button>
+            <button type="button" onclick="selectChip('ext-color', 'Rosado', this, 'pink')" class="chip-ext-color tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-300 shrink-0"></span> Rosado
+            </button>
+          </div>
+          <input type="hidden" id="ext-color" value="Blanco cremoso" />
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-600">Destino</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectChip('ext-destino', 'Heladera', this, 'pink')" class="chip-ext-destino tap-btn py-2.5 px-2 rounded-xl border-2 border-pink-500 bg-pink-50 text-pink-900 font-extrabold text-xs">
+              ❄️ Heladera
+            </button>
+            <button type="button" onclick="selectChip('ext-destino', 'Freezer', this, 'pink')" class="chip-ext-destino tap-btn py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              🧊 Freezer
+            </button>
+            <button type="button" onclick="selectChip('ext-destino', 'Toma inmediata', this, 'pink')" class="chip-ext-destino tap-btn py-2.5 px-2 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              🍼 Toma ya
+            </button>
+          </div>
+          <input type="hidden" id="ext-destino" value="Heladera" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="mama-ext-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="mama-ext-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="mama-ext-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="mama-ext-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="ext-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Comentarios libres</label>
+          <input type="text" id="ext-comentarios" placeholder="Ej: sacaleches eléctrico, rotulado en bolsita..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink-500" />
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-base shadow-md shadow-pink-600/20">
+          ✓ Guardar Extracción
+        </button>
+      </form>
+
+      <!-- FORMULARIO MAMÁ 2: TEMPERATURA Y BIENESTAR -->
+      <form id="mform-temp" onsubmit="submitMamaTemp(event)" class="mama-panel hidden bg-white rounded-3xl p-5 border border-stone-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-rose-800">🌡️ Temperatura y Bienestar</h2>
+          <button type="button" onclick="fillNow('mama-temp')" class="tap-btn text-xs font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200">
+            Ahora
+          </button>
+        </div>
+
+        <div>
+          <label for="mama-temp-val" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Temperatura (°C) <span class="font-normal text-slate-400">opcional si solo anotás nota o síntoma</span>
+          </label>
+          <input
+            type="number"
+            id="mama-temp-val"
+            step="0.1"
+            min="34.0"
+            max="42.5"
+            inputmode="decimal"
+            placeholder="36.5"
+            oninput="checkTempAlert('mama-temp-val', 'mama-temp-alert', true)"
+            class="w-full px-4 py-4 rounded-2xl border border-stone-300 bg-white text-3xl font-extrabold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+          <div id="mama-temp-alert" class="hidden mt-2.5 p-3.5 rounded-2xl text-xs font-bold leading-relaxed"></div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-600">Síntomas / molestias</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="selectChip('mama-sintoma', 'Normal', this, 'rose')" class="chip-mama-sintoma tap-btn py-2.5 px-3 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-extrabold text-xs">
+              Normal
+            </button>
+            <button type="button" onclick="selectChip('mama-sintoma', 'Dureza / bulto', this, 'rose')" class="chip-mama-sintoma tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Dureza / bulto
+            </button>
+            <button type="button" onclick="selectChip('mama-sintoma', 'Dolor', this, 'rose')" class="chip-mama-sintoma tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Dolor
+            </button>
+            <button type="button" onclick="selectChip('mama-sintoma', 'Enrojecimiento', this, 'rose')" class="chip-mama-sintoma tap-btn py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-50/70 text-slate-700 font-semibold text-xs">
+              Enrojecimiento
+            </button>
+          </div>
+          <input type="hidden" id="mama-sintoma" value="Normal" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="mama-temp-fecha" class="block text-xs font-bold text-slate-600 mb-1">Fecha</label>
+            <input type="date" id="mama-temp-fecha" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+          <div>
+            <label for="mama-temp-hora" class="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+            <input type="time" id="mama-temp-hora" required class="w-full px-3.5 py-3 rounded-2xl border border-stone-300 bg-white text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="mama-temp-comentarios" class="block text-xs font-bold text-slate-600 mb-1">Medicación / Nota general</label>
+          <textarea id="mama-temp-comentarios" rows="2" placeholder="Ej: tomé ibuprofeno 400mg, compresas tibias, observación general..." class="w-full px-4 py-3 rounded-2xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+        </div>
+
+        <button type="submit" class="tap-btn w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base shadow-md shadow-rose-600/20">
+          ✓ Guardar Control Mamá
+        </button>
+      </form>
+
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PESTAÑA 4: HISTORIAL                                         -->
+    <!-- ============================================================ -->
+    <section id="view-historial" class="hidden space-y-4">
+
+      <div class="bg-white rounded-3xl p-4 border border-stone-200/90 shadow-2xs space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Historial Compartido</h2>
+            <p id="history-subtitle" class="text-xs text-slate-500">0 registros cargados</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="syncFromDrive(true)" id="btn-sync-history" class="tap-btn px-3.5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-2xs">
+              ↻ Sincronizar
+            </button>
+            <button type="button" onclick="downloadCSV()" class="tap-btn px-3 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold" title="Descargar Excel (CSV)">
+              Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtro Persona -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-100">
+          <button type="button" onclick="setPersonFilter('Todos')" id="pf-Todos" class="pf-btn py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900 shadow-2xs">
+            Todos
+          </button>
+          <button type="button" onclick="setPersonFilter('Bebé')" id="pf-Bebé" class="pf-btn py-2 rounded-xl text-xs font-semibold text-slate-600">
+            👶 Bebé
+          </button>
+          <button type="button" onclick="setPersonFilter('Mamá')" id="pf-Mamá" class="pf-btn py-2 rounded-xl text-xs font-semibold text-slate-600">
+            👩 Mamá
+          </button>
+        </div>
+
+        <!-- Filtro Categoría -->
+        <select id="cat-filter" onchange="renderHistory()" class="w-full px-3.5 py-2.5 rounded-2xl border border-stone-200 bg-stone-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="Todas">Todas las categorías</option>
+          <option value="Toma de leche">Toma de leche</option>
+          <option value="Cambio de pañal">Cambio de pañal</option>
+          <option value="Baño">Baño</option>
+          <option value="Temperatura">Temperatura</option>
+          <option value="Sueño">Sueño</option>
+          <option value="Peso / Altura">Peso / Altura</option>
+          <option value="Vitaminas / Medicación">Vitaminas / Medicación</option>
+          <option value="Nota general">Nota general</option>
+          <option value="Extracción de leche">Extracción de leche (Mamá)</option>
+          <option value="Temperatura y Bienestar">Temperatura y Bienestar (Mamá)</option>
+        </select>
+      </div>
+
+      <!-- Listado cronológico -->
+      <div id="history-container" class="space-y-2.5"></div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== NAVEGACIÓN INFERIOR FIJA (4 PESTAÑAS) ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-lg">
+    <div class="max-w-lg mx-auto px-2.5 py-2 grid grid-cols-4 gap-1.5">
+      <button type="button" id="ntab-inicio" onclick="switchMainView('inicio')" class="tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl bg-indigo-50 text-indigo-800 font-extrabold text-xs">
+        <span class="text-base leading-none">⏱️</span>
+        <span>Inicio</span>
+      </button>
+      <button type="button" id="ntab-bebe" onclick="switchMainView('bebe')" class="tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl text-slate-500 font-semibold text-xs">
+        <span class="text-base leading-none">👶</span>
+        <span>Bebé</span>
+      </button>
+      <button type="button" id="ntab-mama" onclick="switchMainView('mama')" class="tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl text-slate-500 font-semibold text-xs">
+        <span class="text-base leading-none">🤱</span>
+        <span>Mamá</span>
+      </button>
+      <button type="button" id="ntab-historial" onclick="switchMainView('historial')" class="tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl text-slate-500 font-semibold text-xs">
+        <span class="text-base leading-none">📋</span>
+        <span>Historial</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    const LS_KEYS = {
+      BABY_NAME: "rbm_baby_name_v2",
+      ROLE: "rbm_user_role_v2",
+      SCRIPT_URL: "rbm_apps_script_url_v2",
+      RECORDS: "rbm_records_list_v2"
+    };
+
+    let records = [];
+    let babyName = localStorage.getItem(LS_KEYS.BABY_NAME) || "Mi Bebé";
+    let userRole = localStorage.getItem(LS_KEYS.ROLE) || "Papá";
+    let scriptUrl = localStorage.getItem(LS_KEYS.SCRIPT_URL) || "";
+    let personFilter = "Todos";
+    let pendingDeleteId = null;
+    let tempConfigRole = userRole;
+
+    // Cronómetro de toma
+    let feedTimerInterval = null;
+    let feedTimerSeconds = 0;
+    let feedTimerRunning = false;
+
+    // ==================== UTILIDADES FECHA / HORA ====================
+    function getNowObj() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
+    }
+
+    function fillNow(prefix) {
+      const { date, time } = getNowObj();
+      const f = document.getElementById(`${prefix}-fecha`);
+      const h = document.getElementById(`${prefix}-hora`);
+      if (f) f.value = date;
+      if (h) h.value = time;
+    }
+
+    function initDefaultDates() {
+      [
+        "bebe-toma",
+        "bebe-panal",
+        "bebe-bano",
+        "bebe-temp",
+        "bebe-sueno",
+        "bebe-peso",
+        "bebe-med",
+        "mama-ext",
+        "mama-temp"
+      ].forEach(fillNow);
+    }
+
+    function formatShortDate(iso) {
+      if (!iso || !iso.includes("-")) return iso || "";
+      const p = iso.split("-");
+      return p.length === 3 ? `${p[2]}/${p[1]}` : iso;
+    }
+
+    function formatElapsed(dateStr, timeStr) {
+      if (!dateStr || !timeStr) return "";
+      const target = new Date(`${dateStr}T${timeStr}:00`);
+      if (isNaN(target.getTime())) return formatShortDate(dateStr);
+      const diffMs = Date.now() - target.getTime();
+      if (diffMs < 0) return `el ${formatShortDate(dateStr)}`;
+
+      const totalMins = Math.floor(diffMs / 60000);
+      if (totalMins < 1) return "recién";
+      if (totalMins < 60) return `hace ${totalMins} min`;
+
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      if (hrs < 24) {
+        return mins > 0 ? `hace ${hrs} h ${mins} min` : `hace ${hrs} h`;
+      }
+      const days = Math.floor(hrs / 24);
+      return days === 1 ? "hace 1 día" : `hace ${days} días`;
+    }
+
+    // ==================== CRONÓMETRO TOMA ====================
+    function toggleFeedTimer() {
+      const btn = document.getElementById("timer-bebe-btn");
+      const disp = document.getElementById("timer-bebe-display");
+      if (feedTimerRunning) {
+        clearInterval(feedTimerInterval);
+        feedTimerRunning = false;
+        btn.textContent = "▶ Seguir";
+        const mins = Math.max(1, Math.round(feedTimerSeconds / 60));
+        document.getElementById("toma-duracion").value = mins;
+      } else {
+        feedTimerRunning = true;
+        btn.textContent = "⏸ Pausar";
+        feedTimerInterval = setInterval(() => {
+          feedTimerSeconds++;
+          const m = String(Math.floor(feedTimerSeconds / 60)).padStart(2, "0");
+          const s = String(feedTimerSeconds % 60).padStart(2, "0");
+          disp.textContent = `${m}:${s}`;
+        }, 1000);
+      }
+    }
+
+    function resetFeedTimer() {
+      clearInterval(feedTimerInterval);
+      feedTimerSeconds = 0;
+      feedTimerRunning = false;
+      document.getElementById("timer-bebe-display").textContent = "00:00";
+      document.getElementById("timer-bebe-btn").textContent = "▶ Iniciar";
+    }
+
+    // ==================== ALERTAS TEMPERATURA ====================
+    function checkTempAlert(inputId, boxId, isMama) {
+      const val = parseFloat(document.getElementById(inputId).value);
+      const box = document.getElementById(boxId);
+      if (isNaN(val)) {
+        box.classList.add("hidden");
+        return;
+      }
+      if (val >= 38.0) {
+        box.className = "mt-2.5 p-3.5 rounded-2xl text-xs font-bold leading-relaxed bg-rose-100 text-rose-900 border border-rose-300";
+        box.textContent = isMama
+          ? "🚨 Fiebre (≥ 38.0 °C): Revisá si hay dureza, dolor o enrojecimiento en el pecho (posible mastitis) y consultá al médico."
+          : "🚨 Fiebre (≥ 38.0 °C): Consultá con el pediatra (especialmente urgente en bebés menores de 3 meses).";
+      } else if (val >= 37.5) {
+        box.className = "mt-2.5 p-3.5 rounded-2xl text-xs font-bold leading-relaxed bg-amber-100 text-amber-900 border border-amber-300";
+        box.textContent = isMama
+          ? "⚠️ Febrícula / alerta preventiva (≥ 37.5 °C): Controlá el pecho por posible obstrucción o mastitis y volvé a medir."
+          : "⚠️ Febrícula (37.5 – 37.9 °C): Desabrigá un poco y volvé a controlar en 30-60 minutos.";
+      } else {
+        box.classList.add("hidden");
+      }
+    }
+
+    // ==================== AJUSTES Y ESTADO CONEXIÓN ====================
+    function updateHeaderUI() {
+      document.getElementById("inicio-baby-title").textContent = babyName;
+      document.getElementById("header-role-pill").textContent =
+        userRole === "Mamá" ? "👩 Mamá" : "👨 Papá";
+
+      const badge = document.getElementById("conn-badge");
+      const dot = document.getElementById("conn-dot");
+      const label = document.getElementById("conn-label");
+
+      if (scriptUrl && scriptUrl.startsWith("http")) {
+        badge.className = "flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 text-left";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 shrink-0";
+        label.textContent = "Conectado a Drive";
+      } else {
+        badge.className = "flex items-center gap-1.5 text-[11px] font-bold text-amber-600 text-left";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500 shrink-0";
+        label.textContent = "Modo Local - Configurar URL";
+      }
+    }
+
+    function toggleQuickRole() {
+      userRole = userRole === "Papá" ? "Mamá" : "Papá";
+      localStorage.setItem(LS_KEYS.ROLE, userRole);
+      updateHeaderUI();
+      showToast(`Registrando como ${userRole}`);
+    }
+
+    function openSettingsModal() {
+      document.getElementById("cfg-baby-name").value = babyName;
+      document.getElementById("cfg-script-url").value = scriptUrl;
+      selectConfigRole(userRole);
+      document.getElementById("modal-settings").classList.remove("hidden");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("modal-settings").classList.add("hidden");
+    }
+
+    function selectConfigRole(role) {
+      tempConfigRole = role;
+      const bPapa = document.getElementById("cfg-role-Papa");
+      const bMama = document.getElementById("cfg-role-Mama");
+      if (role === "Papá") {
+        bPapa.className = "py-3 px-3 rounded-2xl border-2 border-sky-500 bg-sky-50 text-sky-900 font-extrabold text-sm tap-btn";
+        bMama.className = "py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50 text-slate-700 font-semibold text-sm tap-btn";
+      } else {
+        bMama.className = "py-3 px-3 rounded-2xl border-2 border-pink-500 bg-pink-50 text-pink-900 font-extrabold text-sm tap-btn";
+        bPapa.className = "py-3 px-3 rounded-2xl border border-stone-200 bg-stone-50 text-slate-700 font-semibold text-sm tap-btn";
+      }
+    }
+
+    function saveSettingsAndSync() {
+      const nameVal = document.getElementById("cfg-baby-name").value.trim();
+      const urlVal = document.getElementById("cfg-script-url").value.trim();
+
+      if (urlVal && !urlVal.startsWith("https://script.google.com/")) {
+        showToast("Pegá una URL válida de Google Apps Script", true);
+        return;
+      }
+
+      babyName = nameVal || "Mi Bebé";
+      userRole = tempConfigRole;
+      scriptUrl = urlVal;
+
+      localStorage.setItem(LS_KEYS.BABY_NAME, babyName);
+      localStorage.setItem(LS_KEYS.ROLE, userRole);
+      localStorage.setItem(LS_KEYS.SCRIPT_URL, scriptUrl);
+
+      updateHeaderUI();
+      closeSettingsModal();
+
+      if (scriptUrl) {
+        syncFromDrive(true);
+      } else {
+        showToast("Ajustes guardados en modo local");
+      }
+    }
+
+    // ==================== PERSISTENCIA LOCAL Y GOOGLE SHEETS ====================
+    function loadLocalRecords() {
+      try {
+        const raw = localStorage.getItem(LS_KEYS.RECORDS);
+        records = raw ? JSON.parse(raw) : [];
+        sortRecords();
+      } catch (e) {
+        records = [];
+      }
+    }
+
+    function persistLocalRecords() {
+      try {
+        localStorage.setItem(LS_KEYS.RECORDS, JSON.stringify(records));
+      } catch (e) {
+        console.warn("Error guardando localStorage", e);
+      }
+    }
+
+    function sortRecords() {
+      records.sort((a, b) => {
+        const dtA = `${a.fecha || "0000-00-00"}T${a.hora || "00:00"}`;
+        const dtB = `${b.fecha || "0000-00-00"}T${b.hora || "00:00"}`;
+        if (dtB !== dtA) return dtB.localeCompare(dtA);
+        return String(b.id || "").localeCompare(String(a.id || ""));
+      });
+    }
+
+    function makeId() {
+      return `${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    async function saveRecord(payload) {
+      const item = {
+        ...payload,
+        persona: payload.sheet === "Mama" ? "Mamá" : "Bebé"
+      };
+
+      records.unshift(item);
+      sortRecords();
+      persistLocalRecords();
+      renderAll();
+
+      if (!scriptUrl || !scriptUrl.startsWith("http")) {
+        showToast("Guardado localmente (configurá Drive para compartir)");
+        return;
+      }
+
+      try {
+        await fetch(scriptUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        showToast("✓ Guardado y enviado a Google Drive");
+        setTimeout(() => syncFromDrive(false), 1400);
+      } catch (err) {
+        console.error("Error POST Apps Script:", err);
+        showToast("Guardado en el teléfono (sin red para Drive)", true);
+      }
+    }
+
+    async function syncFromDrive(notify = false) {
+      if (!scriptUrl || !scriptUrl.startsWith("http")) {
+        if (notify) openSettingsModal();
+        return;
+      }
+
+      const btn = document.getElementById("btn-sync-history");
+      if (btn) btn.textContent = "Sincronizando...";
+
+      try {
+        const sep = scriptUrl.includes("?") ? "&" : "?";
+        const res = await fetch(`${scriptUrl}${sep}t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const bebeArr = Array.isArray(data.bebe) ? data.bebe : [];
+        const mamaArr = Array.isArray(data.mama) ? data.mama : [];
+
+        const fromDrive = [
+          ...bebeArr.map((r, i) => ({
+            sheet: "Bebe",
+            persona: "Bebé",
+            id: String(r.id || `drv-b-${i}-${r.fecha}-${r.hora}`),
+            fecha: cleanDate(r.fecha),
+            hora: cleanTime(r.hora),
+            categoria: String(r.categoria || "Registro"),
+            detalle: String(r.detalle || ""),
+            cantidad_duracion: String(r.cantidad_duracion || ""),
+            valor_extra: String(r.valor_extra || ""),
+            comentarios: String(r.comentarios || ""),
+            registrado_por: String(r.registrado_por || "")
+          })),
+          ...mamaArr.map((r, i) => ({
+            sheet: "Mama",
+            persona: "Mamá",
+            id: String(r.id || `drv-m-${i}-${r.fecha}-${r.hora}`),
+            fecha: cleanDate(r.fecha),
+            hora: cleanTime(r.hora),
+            categoria: String(r.categoria || "Registro"),
+            lado_pecho: String(r.lado_pecho || ""),
+            cantidad_duracion: String(r.cantidad_duracion || ""),
+            color_aspecto: String(r.color_aspecto || ""),
+            comentarios: String(r.comentarios || ""),
+            registrado_por: String(r.registrado_por || "")
+          }))
+        ];
+
+        // Fusionar sin duplicados por ID conservando registros locales aún no subidos
+        const mergedMap = new Map();
+        records.forEach(item => mergedMap.set(String(item.id), item));
+        fromDrive.forEach(item => mergedMap.set(String(item.id), item));
+
+        records = Array.from(mergedMap.values());
+        sortRecords();
+        persistLocalRecords();
+        renderAll();
+
+        if (notify) showToast("✓ Sincronizado con Google Drive");
+      } catch (err) {
+        console.error("Error GET Apps Script:", err);
+        if (notify) showToast("No se pudo conectar con Drive. Revisá la URL.", true);
+      } finally {
+        if (btn) btn.textContent = "↻ Sincronizar";
+      }
+    }
+
+    function cleanDate(v) {
+      if (!v) return "";
+      const s = String(v).trim();
+      return s.includes("T") ? s.split("T")[0] : s;
+    }
+
+    function cleanTime(v) {
+      if (!v) return "";
+      const s = String(v).trim();
+      if (s.includes("T")) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+          return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        }
+      }
+      return s.includes(":") ? s.slice(0, 5) : s;
+    }
+
+    // ==================== GUARDAR FORMULARIOS BEBÉ ====================
+    function submitBebeToma(e) {
+      e.preventDefault();
+      const origen = document.getElementById("toma-origen").value;
+      const dur = document.getElementById("toma-duracion").value.trim();
+      const cant = document.getElementById("toma-cantidad").value.trim();
+      const fecha = document.getElementById("bebe-toma-fecha").value;
+      const hora = document.getElementById("bebe-toma-hora").value;
+      const comentarios = document.getElementById("toma-comentarios").value.trim();
+
+      const parts = [];
+      if (dur) parts.push(`${dur} min`);
+      if (cant) parts.push(`${cant} ml`);
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Toma de leche",
+        detalle: origen,
+        cantidad_duracion: parts.join(" · ") || "Registrada",
+        valor_extra: cant ? `${cant} ml` : (dur ? `${dur} min` : ""),
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("toma-duracion").value = "";
+      document.getElementById("toma-cantidad").value = "";
+      document.getElementById("toma-comentarios").value = "";
+      resetFeedTimer();
+    }
+
+    function submitBebePanal(e) {
+      e.preventDefault();
+      const tipo = document.getElementById("panal-tipo").value;
+      const aspecto = document.getElementById("panal-aspecto").value;
+      const fecha = document.getElementById("bebe-panal-fecha").value;
+      const hora = document.getElementById("bebe-panal-hora").value;
+      const comentarios = document.getElementById("panal-comentarios").value.trim();
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Cambio de pañal",
+        detalle: tipo,
+        cantidad_duracion: "1 pañal",
+        valor_extra: aspecto,
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("panal-comentarios").value = "";
+    }
+
+    function submitBebeBano(e) {
+      e.preventDefault();
+      const tipo = document.getElementById("bano-tipo").value;
+      const agua = document.getElementById("bano-agua").value.trim();
+      const fecha = document.getElementById("bebe-bano-fecha").value;
+      const hora = document.getElementById("bebe-bano-hora").value;
+      const comentarios = document.getElementById("bano-comentarios").value.trim();
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Baño",
+        detalle: tipo,
+        cantidad_duracion: agua ? `Agua ${agua} °C` : "Realizado",
+        valor_extra: agua ? `${agua} °C` : "",
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("bano-agua").value = "";
+      document.getElementById("bano-comentarios").value = "";
+    }
+
+    function submitBebeTemp(e) {
+      e.preventDefault();
+      const val = parseFloat(document.getElementById("bebe-temp-val").value);
+      const fecha = document.getElementById("bebe-temp-fecha").value;
+      const hora = document.getElementById("bebe-temp-hora").value;
+      const comentarios = document.getElementById("bebe-temp-comentarios").value.trim();
+
+      const tempTxt = `${val.toFixed(1)} °C`;
+      const estado = val >= 38.0 ? "Fiebre" : (val >= 37.5 ? "Febrícula" : "Normal");
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Temperatura",
+        detalle: tempTxt,
+        cantidad_duracion: tempTxt,
+        valor_extra: estado,
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("bebe-temp-val").value = "";
+      document.getElementById("bebe-temp-comentarios").value = "";
+      document.getElementById("bebe-temp-alert").classList.add("hidden");
+    }
+
+    function submitBebeSueno(e) {
+      e.preventDefault();
+      const tipo = document.getElementById("sueno-tipo").value;
+      const h = parseInt(document.getElementById("sueno-horas").value || "0", 10);
+      const m = parseInt(document.getElementById("sueno-minutos").value || "0", 10);
+      const fecha = document.getElementById("bebe-sueno-fecha").value;
+      const hora = document.getElementById("bebe-sueno-hora").value;
+      const comentarios = document.getElementById("sueno-comentarios").value.trim();
+
+      const totalMin = h * 60 + m;
+      if (totalMin <= 0) {
+        showToast("Ingresá horas o minutos de sueño", true);
+        return;
+      }
+
+      const durLabel = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m} min`;
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Sueño",
+        detalle: tipo,
+        cantidad_duracion: durLabel,
+        valor_extra: `${totalMin} min`,
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("sueno-horas").value = "";
+      document.getElementById("sueno-minutos").value = "";
+      document.getElementById("sueno-comentarios").value = "";
+    }
+
+    function submitBebePeso(e) {
+      e.preventDefault();
+      const kg = document.getElementById("peso-kg").value.trim();
+      const cm = document.getElementById("peso-cm").value.trim();
+      const fecha = document.getElementById("bebe-peso-fecha").value;
+      const hora = document.getElementById("bebe-peso-hora").value;
+      const comentarios = document.getElementById("peso-comentarios").value.trim();
+
+      if (!kg && !cm) {
+        showToast("Ingresá peso (kg) o talla (cm)", true);
+        return;
+      }
+
+      const parts = [];
+      if (kg) parts.push(`${kg} kg`);
+      if (cm) parts.push(`${cm} cm`);
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Peso / Altura",
+        detalle: parts.join(" · "),
+        cantidad_duracion: kg ? `${kg} kg` : `${cm} cm`,
+        valor_extra: cm ? `${cm} cm` : "",
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("peso-kg").value = "";
+      document.getElementById("peso-cm").value = "";
+      document.getElementById("peso-comentarios").value = "";
+    }
+
+    function submitBebeMed(e) {
+      e.preventDefault();
+      const tipo = document.getElementById("med-categoria-tipo").value;
+      const detalle = document.getElementById("med-detalle").value.trim();
+      const dosis = document.getElementById("med-dosis").value.trim();
+      const fecha = document.getElementById("bebe-med-fecha").value;
+      const hora = document.getElementById("bebe-med-hora").value;
+      const comentarios = document.getElementById("med-comentarios").value.trim();
+
+      const isNote = tipo === "Nota / Comentario libre";
+
+      saveRecord({
+        sheet: "Bebe",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: isNote ? "Nota general" : "Vitaminas / Medicación",
+        detalle: detalle || tipo,
+        cantidad_duracion: dosis,
+        valor_extra: "",
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("med-dosis").value = "";
+      document.getElementById("med-comentarios").value = "";
+    }
+
+    // ==================== GUARDAR FORMULARIOS MAMÁ ====================
+    function submitMamaExt(e) {
+      e.preventDefault();
+      const lado = document.getElementById("ext-lado").value;
+      const cant = document.getElementById("ext-cantidad").value.trim();
+      const dur = document.getElementById("ext-duracion").value.trim();
+      const color = document.getElementById("ext-color").value;
+      const destino = document.getElementById("ext-destino").value;
+      const fecha = document.getElementById("mama-ext-fecha").value;
+      const hora = document.getElementById("mama-ext-hora").value;
+      const comentarios = document.getElementById("ext-comentarios").value.trim();
+
+      const cantDur = dur ? `${cant} ml · ${dur} min` : `${cant} ml`;
+
+      saveRecord({
+        sheet: "Mama",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Extracción de leche",
+        lado_pecho: lado,
+        cantidad_duracion: cantDur,
+        color_aspecto: `${color} · ${destino}`,
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("ext-cantidad").value = "";
+      document.getElementById("ext-duracion").value = "";
+      document.getElementById("ext-comentarios").value = "";
+    }
+
+    function submitMamaTemp(e) {
+      e.preventDefault();
+      const rawVal = document.getElementById("mama-temp-val").value.trim();
+      const sintoma = document.getElementById("mama-sintoma").value;
+      const fecha = document.getElementById("mama-temp-fecha").value;
+      const hora = document.getElementById("mama-temp-hora").value;
+      const comentarios = document.getElementById("mama-temp-comentarios").value.trim();
+
+      const num = rawVal ? parseFloat(rawVal) : NaN;
+      const tempTxt = !isNaN(num) ? `${num.toFixed(1)} °C` : "Control bienestar";
+
+      saveRecord({
+        sheet: "Mama",
+        id: makeId(),
+        fecha,
+        hora,
+        categoria: "Temperatura y Bienestar",
+        lado_pecho: "",
+        cantidad_duracion: tempTxt,
+        color_aspecto: sintoma,
+        comentarios,
+        registrado_por: userRole
+      });
+
+      document.getElementById("mama-temp-val").value = "";
+      document.getElementById("mama-temp-comentarios").value = "";
+      document.getElementById("mama-temp-alert").classList.add("hidden");
+    }
+
+    // ==================== RENDERIZADO DE VISTAS ====================
+    function renderAll() {
+      renderInicioCards();
+      renderBanners();
+      renderHistory();
+    }
+
+    function renderInicioCards() {
+      const definitions = [
+        {
+          icon: "🍼",
+          title: "Toma",
+          find: r => r.persona === "Bebé" && r.categoria === "Toma de leche",
+          detail: r => `${r.detalle}${r.cantidad_duracion ? ` · ${r.cantidad_duracion}` : ""}`,
+          go: () => jumpTo("bebe", "toma")
+        },
+        {
+          icon: "🧷",
+          title: "Pañal",
+          find: r => r.persona === "Bebé" && r.categoria === "Cambio de pañal",
+          detail: r => `${r.detalle}${r.valor_extra && r.valor_extra !== "Normal" ? ` (${r.valor_extra})` : ""}`,
+          go: () => jumpTo("bebe", "panal")
+        },
+        {
+          icon: "🌙",
+          title: "Sueño",
+          find: r => r.persona === "Bebé" && r.categoria === "Sueño",
+          detail: r => `${r.detalle} · ${r.cantidad_duracion}`,
+          go: () => jumpTo("bebe", "sueno")
+        },
+        {
+          icon: "🦆",
+          title: "Baño",
+          find: r => r.persona === "Bebé" && r.categoria === "Baño",
+          detail: r => `${r.detalle}${r.valor_extra ? ` · ${r.valor_extra}` : ""}`,
+          go: () => jumpTo("bebe", "bano")
+        },
+        {
+          icon: "🌡️",
+          title: "Temperatura Bebé",
+          find: r => r.persona === "Bebé" && r.categoria === "Temperatura",
+          detail: r => `${r.detalle}${r.valor_extra ? ` · ${r.valor_extra}` : ""}`,
+          go: () => jumpTo("bebe", "temp")
+        },
+        {
+          icon: "⚖️",
+          title: "Peso / Altura",
+          find: r => r.persona === "Bebé" && r.categoria === "Peso / Altura",
+          detail: r => r.detalle,
+          go: () => jumpTo("bebe", "peso")
+        },
+        {
+          icon: "💊",
+          title: "Vitamina / Medicación",
+          find: r => r.persona === "Bebé" && r.categoria === "Vitaminas / Medicación",
+          detail: r => `${r.detalle}${r.cantidad_duracion ? ` · ${r.cantidad_duracion}` : ""}`,
+          go: () => jumpTo("bebe", "med")
+        },
+        {
+          icon: "🤱",
+          title: "Extracción Mamá",
+          find: r => r.persona === "Mamá" && r.categoria === "Extracción de leche",
+          detail: r => `Lado ${r.lado_pecho} · ${r.cantidad_duracion}`,
+          go: () => jumpTo("mama", "ext")
+        }
+      ];
+
+      window._inicioActions = definitions.map(d => d.go);
+
+      const container = document.getElementById("inicio-cards-container");
+      container.innerHTML = definitions
+        .map((def, idx) => {
+          const latest = records.find(def.find);
+          const timeText = latest ? formatElapsed(latest.fecha, latest.hora) : "sin registros";
+          const subText = latest ? def.detail(latest) : "Tocá para cargar el primero";
+          const timeCls = latest ? "text-white font-extrabold" : "text-indigo-200/70 font-medium";
+
+          return `
+            <button
+              type="button"
+              onclick="window._inicioActions[${idx}]()"
+              class="tap-btn w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-left"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="text-xl leading-none shrink-0">${def.icon}</span>
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold text-white truncate">${def.title}</p>
+                  <p class="text-[11px] text-indigo-100/85 truncate mt-0.5">${escHtml(subText)}</p>
+                </div>
+              </div>
+              <span class="text-xs sm:text-sm ${timeCls} shrink-0 text-right">${escHtml(timeText)}</span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    function renderBanners() {
+      const { date: today } = getNowObj();
+
+      // Banner Bebé
+      const feeds = records.filter(r => r.persona === "Bebé" && r.categoria === "Toma de leche");
+      const feedsToday = feeds.filter(r => r.fecha === today);
+      const diapersToday = records.filter(r => r.persona === "Bebé" && r.categoria === "Cambio de pañal" && r.fecha === today);
+
+      document.getElementById("bebe-banner-count").textContent =
+        `${feedsToday.length} toma${feedsToday.length === 1 ? "" : "s"} · ${diapersToday.length} pañ.`;
+
+      if (feeds.length > 0) {
+        const last = feeds[0];
+        document.getElementById("bebe-banner-title").textContent = `${last.detalle} · ${last.hora} hs`;
+        document.getElementById("bebe-banner-sub").textContent =
+          `${formatElapsed(last.fecha, last.hora)}${last.cantidad_duracion ? ` · ${last.cantidad_duracion}` : ""}`;
+      } else {
+        document.getElementById("bebe-banner-title").textContent = "Sin tomas todavía";
+        document.getElementById("bebe-banner-sub").textContent = "Cargá la primera toma abajo";
+      }
+
+      // Banner Mamá
+      const exts = records.filter(r => r.persona === "Mamá" && r.categoria === "Extracción de leche");
+      const extsToday = exts.filter(r => r.fecha === today);
+      const totalMl = extsToday.reduce((sum, r) => {
+        const m = String(r.cantidad_duracion || "").match(/(\d+)\s*ml/i);
+        return sum + (m ? parseInt(m[1], 10) : 0);
+      }, 0);
+
+      document.getElementById("mama-banner-ml").textContent = `${totalMl} ml extraídos`;
+      document.getElementById("mama-banner-sub").textContent =
+        exts.length > 0
+          ? `Última: ${exts[0].lado_pecho} (${exts[0].cantidad_duracion}) · ${formatElapsed(exts[0].fecha, exts[0].hora)}`
+          : "Sin extracciones registradas";
+
+      const mTemps = records.filter(
+        r => r.persona === "Mamá" && r.categoria === "Temperatura y Bienestar" && String(r.cantidad_duracion).includes("°C")
+      );
+      document.getElementById("mama-banner-temp").textContent = mTemps.length > 0 ? mTemps[0].cantidad_duracion : "— °C";
+    }
+
+    function setPersonFilter(person) {
+      personFilter = person;
+      ["Todos", "Bebé", "Mamá"].forEach(p => {
+        const b = document.getElementById(`pf-${p}`);
+        b.className = p === person
+          ? "pf-btn py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900 shadow-2xs"
+          : "pf-btn py-2 rounded-xl text-xs font-semibold text-slate-600";
+      });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const cat = document.getElementById("cat-filter").value;
+      const list = records.filter(r => {
+        if (personFilter !== "Todos" && r.persona !== personFilter) return false;
+        if (cat !== "Todas" && r.categoria !== cat) return false;
+        return true;
+      });
+
+      document.getElementById("history-subtitle").textContent =
+        `${list.length} registro${list.length === 1 ? "" : "s"}`;
+
+      const container = document.getElementById("history-container");
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/90 space-y-1.5">
+            <p class="text-sm font-extrabold text-slate-700">No hay registros para mostrar</p>
+            <p class="text-xs text-slate-400">Cargá datos en Bebé o Mamá, o tocá "Sincronizar".</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list
+        .map(r => {
+          const isBebe = r.persona === "Bebé";
+          const tag = isBebe
+            ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-sky-100 text-sky-900">👶 Bebé</span>`
+            : `<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-pink-100 text-pink-900">👩 Mamá</span>`;
+
+          const who = r.registrado_por
+            ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-stone-100 text-slate-600">Por ${escHtml(r.registrado_por)}</span>`
+            : "";
+
+          const headline = isBebe
+            ? (r.detalle || r.categoria)
+            : (r.categoria === "Extracción de leche"
+                ? `Lado ${r.lado_pecho} · ${r.cantidad_duracion}`
+                : `${r.cantidad_duracion}${r.color_aspecto ? ` · ${r.color_aspecto}` : ""}`);
+
+          const subParts = isBebe
+            ? [r.cantidad_duracion, r.valor_extra].filter(Boolean)
+            : (r.categoria === "Extracción de leche" ? [r.color_aspecto].filter(Boolean) : []);
+
+          const subHtml = subParts.length > 0
+            ? `<p class="text-xs font-semibold text-slate-600 mt-0.5">${escHtml(subParts.join(" · "))}</p>`
+            : "";
+
+          const commentHtml = r.comentarios
+            ? `<p class="text-xs text-slate-600 bg-stone-50 border border-stone-200/80 rounded-xl px-3 py-2 mt-2">“${escHtml(r.comentarios)}”</p>`
+            : "";
+
+          return `
+            <article class="bg-white rounded-3xl p-4 border border-stone-200/90 shadow-2xs flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${tag}
+                  <span class="text-xs font-bold text-slate-700">${escHtml(r.categoria)}</span>
+                  <span class="text-[11px] font-semibold text-slate-400">· ${formatShortDate(r.fecha)} ${escHtml(r.hora)}</span>
+                  ${who}
+                </div>
+                <p class="text-sm font-extrabold text-slate-900 mt-1 break-words">${escHtml(headline)}</p>
+                ${subHtml}
+                ${commentHtml}
+              </div>
+              <button type="button" onclick="openDeleteModal('${escHtml(String(r.id))}')" class="tap-btn p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs font-bold shrink-0" title="Eliminar local">
+                ✕
+              </button>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    // ==================== BORRADO LOCAL & CSV ====================
+    function openDeleteModal(id) {
+      pendingDeleteId = id;
+      document.getElementById("modal-delete").classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      document.getElementById("modal-delete").classList.add("hidden");
+    }
+
+    function confirmDeleteRecord() {
+      if (!pendingDeleteId) return;
+      records = records.filter(r => String(r.id) !== String(pendingDeleteId));
+      persistLocalRecords();
+      renderAll();
+      closeDeleteModal();
+      showToast("Registro eliminado de la lista local");
+    }
+
+    function downloadCSV() {
+      if (records.length === 0) {
+        showToast("No hay registros para exportar", true);
+        return;
+      }
+      const headers = [
+        "Persona",
+        "Fecha",
+        "Hora",
+        "Categoria",
+        "Detalle / Lado",
+        "Cantidad / Duracion",
+        "Extra / Aspecto",
+        "Comentarios",
+        "Registrado por"
+      ];
+      const rows = records.map(r => [
+        r.persona || "",
+        r.fecha || "",
+        r.hora || "",
+        r.categoria || "",
+        r.detalle || r.lado_pecho || "",
+        r.cantidad_duracion || "",
+        r.valor_extra || r.color_aspecto || "",
+        r.comentarios || "",
+        r.registrado_por || ""
+      ]);
+      const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+      const csv = "\uFEFF" + [headers.map(esc).join(";"), ...rows.map(row => row.map(esc).join(";"))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Registro_Bebe_Mama_${getNowObj().date}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Excel (CSV) descargado");
+    }
+
+    // ==================== NAVEGACIÓN & CHIPS ====================
+    function switchMainView(view) {
+      ["inicio", "bebe", "mama", "historial"].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add("hidden");
+        document.getElementById(`ntab-${v}`).className =
+          "tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl text-slate-500 font-semibold text-xs";
+      });
+
+      document.getElementById(`view-${view}`).classList.remove("hidden");
+      const active = document.getElementById(`ntab-${view}`);
+      if (view === "inicio") {
+        active.className = "tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl bg-indigo-50 text-indigo-800 font-extrabold text-xs";
+        renderInicioCards();
+      } else if (view === "bebe") {
+        active.className = "tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl bg-sky-50 text-sky-900 font-extrabold text-xs";
+      } else if (view === "mama") {
+        active.className = "tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl bg-pink-50 text-pink-900 font-extrabold text-xs";
+      } else {
+        active.className = "tap-btn flex flex-col items-center justify-center gap-0.5 py-2 rounded-2xl bg-stone-100 text-slate-900 font-extrabold text-xs";
+        renderHistory();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function jumpTo(view, subTab) {
+      switchMainView(view);
+      if (view === "bebe") selectBebeTab(subTab);
+      if (view === "mama") selectMamaTab(subTab);
+    }
+
+    function selectBebeTab(tab) {
+      document.querySelectorAll(".bebe-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(`bform-${tab}`).classList.remove("hidden");
+
+      document.querySelectorAll(".bebe-cat-btn").forEach(b => {
+        b.classList.remove("border-2", "border-sky-500", "bg-sky-50", "text-sky-900", "font-extrabold");
+        b.classList.add("border", "border-stone-200", "bg-white", "text-slate-700", "font-semibold");
+      });
+      const active = document.getElementById(`btab-${tab}`);
+      active.classList.remove("border", "border-stone-200", "bg-white", "text-slate-700", "font-semibold");
+      active.classList.add("border-2", "border-sky-500", "bg-sky-50", "text-sky-900", "font-extrabold");
+    }
+
+    function selectMamaTab(tab) {
+      document.querySelectorAll(".mama-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(`mform-${tab}`).classList.remove("hidden");
+
+      document.querySelectorAll(".mama-cat-btn").forEach(b => {
+        b.classList.remove("border-2", "border-pink-500", "bg-pink-50", "text-pink-900", "font-extrabold");
+        b.classList.add("border", "border-stone-200", "bg-white", "text-slate-700", "font-semibold");
+      });
+      const active = document.getElementById(`mtab-${tab}`);
+      active.classList.remove("border", "border-stone-200", "bg-white", "text-slate-700", "font-semibold");
+      active.classList.add("border-2", "border-pink-500", "bg-pink-50", "text-pink-900", "font-extrabold");
+    }
+
+    function selectChip(fieldId, val, btnEl, color) {
+      document.getElementById(fieldId).value = val;
+      const styles = {
+        sky: ["border-sky-500", "bg-sky-50", "text-sky-900"],
+        amber: ["border-amber-500", "bg-amber-50", "text-amber-900"],
+        cyan: ["border-cyan-500", "bg-cyan-50", "text-cyan-900"],
+        indigo: ["border-indigo-500", "bg-indigo-50", "text-indigo-900"],
+        pink: ["border-pink-500", "bg-pink-50", "text-pink-900"],
+        rose: ["border-rose-500", "bg-rose-50", "text-rose-900"]
+      };
+      const activeCls = styles[color] || styles.sky;
+
+      document.querySelectorAll(`.chip-${fieldId}`).forEach(b => {
+        b.classList.remove("border-2", "font-extrabold", ...activeCls);
+        b.classList.add("border", "border-stone-200", "bg-stone-50/70", "text-slate-700", "font-semibold");
+      });
+      btnEl.classList.remove("border", "border-stone-200", "bg-stone-50/70", "text-slate-700", "font-semibold");
+      btnEl.classList.add("border-2", "font-extrabold", ...activeCls);
+    }
+
+    function pickMedOption(label, btnEl) {
+      document.getElementById("med-categoria-tipo").value = label;
+      const detInput = document.getElementById("med-detalle");
+      if (label === "Nota / Comentario libre") {
+        detInput.value = "Nota general";
+        document.getElementById("med-comentarios").focus();
+      } else {
+        detInput.value = label;
+      }
+
+      document.querySelectorAll(".chip-med-opt").forEach(b => {
+        b.classList.remove("border-2", "border-emerald-500", "bg-emerald-50", "text-emerald-900", "font-extrabold");
+        b.classList.add("border", "border-stone-200", "bg-stone-50/70", "text-slate-700", "font-semibold");
+      });
+      btnEl.classList.remove("border", "border-stone-200", "bg-stone-50/70", "text-slate-700", "font-semibold");
+      btnEl.classList.add("border-2", "border-emerald-500", "bg-emerald-50", "text-emerald-900", "font-extrabold");
+    }
+
+    // ==================== TOAST & ESCAPE ====================
+    let toastTimer = null;
+    function showToast(msg, isWarn = false) {
+      const toast = document.getElementById("toast");
+      const dot = document.getElementById("toast-dot");
+      document.getElementById("toast-msg").textContent = msg;
+      dot.className = isWarn
+        ? "w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"
+        : "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
+      toast.classList.remove("hidden");
+      toast.classList.add("flex");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+        toast.classList.remove("flex");
+      }, 3000);
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ==================== ARRANQUE ====================
+    window.addEventListener("DOMContentLoaded", () => {
+      updateHeaderUI();
+      initDefaultDates();
+      loadLocalRecords();
+      renderAll();
+
+      // Refrescar contadores de tiempo transcurrido cada 60 segundos
+      setInterval(() => {
+        renderInicioCards();
+        renderBanners();
+      }, 60000);
+
+      if (scriptUrl && scriptUrl.startsWith("http")) {
+        syncFromDrive(false);
+      }
+    });
+  </script>
+</body>
+</html>
